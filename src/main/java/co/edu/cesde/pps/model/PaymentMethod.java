@@ -1,7 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import lombok.*;
-
+import jakarta.persistence.*;
 import java.util.Objects;
 
 /**
@@ -16,22 +16,20 @@ import java.util.Objects;
  * Relaciones (futuro - etapa02):
  * - 1:N con Payment (un método puede usarse en múltiples pagos)
  */
-
+@Entity
+@Table(name = "payment_methods")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
 public class PaymentMethod {
-
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "payment_method_id")
     private Long paymentMethodId;
+    @Column(unique = true, nullable = false, length = 50)
     private String name;
-
-    // Constructor con campos obligatorios
-    public PaymentMethod(String name) {
-        this.name = name;
-    }
 
     // equals y hashCode basados en ID
 
@@ -48,4 +46,13 @@ public class PaymentMethod {
         return Objects.hash(paymentMethodId);
     }
 
+    // toString sin navegación a objetos relacionados
+
+    @Override
+    public String toString() {
+        return "PaymentMethod{" +
+                "paymentMethodId=" + paymentMethodId +
+                ", name='" + name + '\'' +
+                '}';
+    }
 }

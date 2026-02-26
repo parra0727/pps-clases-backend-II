@@ -1,7 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import lombok.*;
-
+import jakarta.persistence.*;
 import java.util.Objects;
 
 /**
@@ -17,23 +17,25 @@ import java.util.Objects;
  * Relaciones (futuro - etapa02):
  * - 1:N con User (un rol puede tener múltiples usuarios)
  */
+@Entity
+@Table(name = "role")
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
 public class Role {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
 
+    @Column (name = "role_id")
     private Long roleId;
+    @Column(unique = true, nullable = false)
     private String name;
     private String description;
 
-    // Constructor con campos obligatorios
-    public Role(String name) {
-        this.name = name;
-    }
+
 
     // equals y hashCode basados en ID
 
@@ -51,4 +53,13 @@ public class Role {
     }
 
     // toString sin navegación a objetos relacionados
+
+    @Override
+    public String toString() {
+        return "Role{" +
+                "roleId=" + roleId +
+                ", name='" + name + '\'' +
+                ", description='" + description + '\'' +
+                '}';
+    }
 }

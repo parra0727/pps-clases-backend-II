@@ -2,8 +2,9 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.Currency;
 import co.edu.cesde.pps.util.ValidationUtils;
-import lombok.*;
 
+import lombok.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -38,43 +39,45 @@ import java.util.Objects;
  * - N:1 con PaymentMethod (muchos pagos usan un método)
  * - N:1 con PaymentStatus (muchos pagos tienen un estado)
  */
+@Entity
+@Table (name = "payment")
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
 public class Payment {
-
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "payment_id")
     private Long paymentId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id", nullable = false)
     private Order order;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_method_id", nullable = false)
     private PaymentMethod paymentMethod;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_status_id", nullable = false)
     private PaymentStatus paymentStatus;
+    @Column (nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
     private Currency currency;
+    @Column(name = "provider_reference", length = 100, unique = true)
     private String providerReference;
+    @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
-
-    // Constructor con campos obligatorios (paidAt NULL para pending)
-    public Payment(Order order, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
-                   BigDecimal amount, Currency currency) {
-        this.order = order;
-        this.paymentMethod = paymentMethod;
-        this.paymentStatus = paymentStatus;
-        this.amount = amount;
-        this.currency = currency;
-        this.paidAt = null; // Se establece cuando el pago se completa
-    }
-
+    // Setter personalizado con validación (override de Lombok)
 
     public void setAmount(BigDecimal amount) {
         // Validación: amount puede ser negativo (reembolsos), pero no null
         ValidationUtils.validateNotNull(amount, "amount");
         this.amount = amount;
     }
-
 
     // Método helper para verificar si el pago está completado
     public boolean isPaid() {
@@ -101,4 +104,21 @@ public class Payment {
         return Objects.hash(paymentId);
     }
 
+    // toString sin navegación a objetos relacionados (solo IDs)
+
+    @Override
+    public String toString() {
+        return "Payment{" +
+                "paymentId=" + paymentId +
+                ", orderId=" + (order != null ? order.getOrderId() : null) +
+                ", paymentMethodId=" + (paymentMethod != null ? paymentMethod.getPaymentMethodId() : null) +
+                ", paymentStatusId=" + (paymentStatus != null ? paymentStatus.getPaymentStatusId() : null) +
+                ", amount=" + amount +
+                ", currency=" + currency +
+                ", providerReference='" + providerReference + '\'' +
+                ", paidAt=" + paidAt +
+                ", isPaid=" + isPaid() +
+                ", isRefund=" + isRefund() +
+                '}';
+    }
 }

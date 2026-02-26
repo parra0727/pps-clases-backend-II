@@ -1,7 +1,7 @@
 package co.edu.cesde.pps.model;
 
 import lombok.*;
-
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -25,37 +25,30 @@ import java.util.Objects;
  * - N:1 con User (opcional, nullable - muchas sesiones pueden pertenecer a un usuario)
  * - 1:N con Cart (una sesión puede tener múltiples carritos en el tiempo)
  */
+@Entity
+@Table(name = "user_session")
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
 public class UserSession {
-
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "session_id")
     private Long sessionId;
-    private User user; // Nullable - NULL para invitados
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = true)
+    private User user;
+    @Column(unique = true, nullable = false, length = 100)
     private String sessionToken;
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false)
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now(); // Se asigna al crear
+    @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
-
-    // Constructor para sesión de invitado (sin user)
-    public UserSession(String sessionToken, LocalDateTime expiresAt) {
-        this.user = null; // Invitado
-        this.sessionToken = sessionToken;
-        this.createdAt = LocalDateTime.now();
-        this.expiresAt = expiresAt;
-    }
-
-    // Constructor para sesión de usuario registrado
-    public UserSession(User user, String sessionToken, LocalDateTime expiresAt) {
-        this.user = user;
-        this.sessionToken = sessionToken;
-        this.createdAt = LocalDateTime.now();
-        this.expiresAt = expiresAt;
-    }
 
 
     // Método helper para verificar si es sesión de invitado
@@ -81,5 +74,20 @@ public class UserSession {
     @Override
     public int hashCode() {
         return Objects.hash(sessionId);
+    }
+
+    // toString sin navegación a objetos relacionados (solo IDs)
+
+    @Override
+    public String toString() {
+        return "UserSession{" +
+                "sessionId=" + sessionId +
+                ", userId=" + (user != null ? user.getUserId() : null) +
+                ", sessionToken='" + sessionToken + '\'' +
+                ", createdAt=" + createdAt +
+                ", expiresAt=" + expiresAt +
+                ", isGuest=" + isGuestSession() +
+                ", isExpired=" + isExpired() +
+                '}';
     }
 }

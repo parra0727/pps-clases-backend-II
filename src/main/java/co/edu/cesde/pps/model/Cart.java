@@ -3,6 +3,7 @@ package co.edu.cesde.pps.model;
 import co.edu.cesde.pps.enums.CartStatus;
 import co.edu.cesde.pps.util.CalculationUtils;
 import lombok.*;
+import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -70,70 +71,60 @@ import java.util.stream.Collectors;
  * NOTA: Los métodos de gestión bidireccional (addItem, removeItem) fueron movidos
  * a la capa de servicio (CartService) en etapa 05 para mantener el modelo limpio.
  */
+@Entity
+@Table(name = "cart")
+
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
-public class Cart {
 
+public class Cart {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "cart_id")
     private Long cartId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = true )
     private User user; // Nullable - NULL para invitados
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "session_id", nullable = false)
     private UserSession session;
-    private CartStatus status;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private CartStatus status = CartStatus.OPEN; // Por defecto OPEN al crear
+    @Column(name = "created_at", nullable = false)
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();// Se asigna al crear
+    @Column(name = "updated_at", nullable = false)
+    @Builder.Default
+    private LocalDateTime updatedAt = LocalDateTime.now(); // Se actualiza al modificar
 
     // Colección para relación 1:N
-    private List<CartItem> items;
+    @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<CartItem> items = new ArrayList<>();
 
 
-    // Constructor para carrito de invitado
-    public Cart(UserSession session) {
-        this.user = null; // Invitado
-        this.session = session;
-        this.status = CartStatus.OPEN;
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
-        this.items = new ArrayList<>();
+
+    // Método helper para calcular total del carrito
+    public BigDecimal calculateTotal() {
+        List<BigDecimal> subtotals = items.stream()
+                .map(CartItem::calculateSubtotal)
+                .collect(Collectors.toList());
+        return CalculationUtils.calculateCartTotal(subtotals);
     }
 
-    // Constructor para carrito de usuario registrado
-    public Cart(User user, UserSession session) {
-        this.user = user;
-        this.session = session;
-        this.status = CartStatus.OPEN;
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
-        this.items = new ArrayList<>();
-    }
-
-    // Métodos helper de consulta (sin efectos secundarios)
-
-    /**
-     * Verifica si es carrito de invitado
-     */
-    public boolean isGuestCart() {
-        return user == null;
-    }
-
-    /**
-     * Verifica si el carrito está activo
-     */
+    // Método helper para verificar si el carrito está abierto
     public boolean isOpen() {
         return status == CartStatus.OPEN;
     }
 
-    /**
-     * Calcula el total del carrito sumando todos los items
-     * Delegado a CalculationUtils para centralizar lógica de cálculo
-     */
-    public BigDecimal calculateTotal() {
-        List<BigDecimal> subtotals = items.stream()
-            .map(CartItem::calculateSubtotal)
-            .collect(Collectors.toList());
-        return CalculationUtils.calculateCartTotal(subtotals);
+    // Método helper para verificar si es un carrito de invitado
+    public boolean isGuestCart() {
+        return user == null;
     }
 
     // equals y hashCode basados en ID
@@ -151,4 +142,19 @@ public class Cart {
         return Objects.hash(cartId);
     }
 
+    // toString personalizado sin navegación a objetos relacionados (solo IDs y tamaño de colección)
+
+    @Override
+    public String toString() {
+        return "Cart{" +
+                "cartId=" + cartId +
+                ", userId=" + (user != null ? user.getUserId() : null) +
+                ", sessionId=" + (session != null ? session.getSessionId() : null) +
+                ", status=" + status +
+                ", createdAt=" + createdAt +
+                ", updatedAt=" + updatedAt +
+                ", itemsCount=" + (items != null ? items.size() : 0) +
+                ", total=" + calculateTotal() +
+                '}';
+    }
 }

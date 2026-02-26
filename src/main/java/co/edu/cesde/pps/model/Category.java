@@ -1,10 +1,12 @@
 package co.edu.cesde.pps.model;
 
 import lombok.*;
+import jakarta.persistence.*;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
 
 
 /**
@@ -29,34 +31,47 @@ import java.util.Objects;
  * NOTA: Los métodos de gestión bidireccional (addSubcategory, removeSubcategory) fueron movidos
  * a la capa de servicio (CategoryService) en etapa 05 para mantener el modelo limpio.
  */
+@Entity
+@Table (name = "category")
+
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
-public class Category {
 
+
+public class Category {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "category_id")
     private Long categoryId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
     private Category parent; // Nullable - NULL para categorías raíz
+    @Column (unique = true, nullable = false, length = 100)
     private String name;
+    @Column (unique = true, nullable = false, length = 100)
     private String slug;
 
     // Colecciones para relaciones 1:N
-    private List<Category> subcategories;
-    private List<Product> products;
+    @OneToMany(mappedBy = "parent", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Category> subcategories = new ArrayList<>();
+    @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Product> products = new ArrayList<>();
 
 
-    // Constructor para categoría raíz (sin parent)
-    public Category(String name, String slug) {
-        this.parent = null; // Categoría raíz
-        this.name = name;
-        this.slug = slug;
-        this.subcategories = new ArrayList<>();
-        this.products = new ArrayList<>();
+
+    // Métodos helper de consulta (sin efectos secundarios)
+
+    /**
+     * Verifica si es categoría raíz
+     */
+    public boolean isRootCategory() {
+        return parent == null;
     }
-
-
 
     // equals y hashCode basados en ID
 
@@ -73,4 +88,18 @@ public class Category {
         return Objects.hash(categoryId);
     }
 
+    // toString personalizado sin navegación a objetos relacionados (solo IDs y tamaño de colecciones)
+
+    @Override
+    public String toString() {
+        return "Category{" +
+                "categoryId=" + categoryId +
+                ", parentId=" + (parent != null ? parent.getCategoryId() : null) +
+                ", name='" + name + '\'' +
+                ", slug='" + slug + '\'' +
+                ", isRoot=" + isRootCategory() +
+                ", subcategoriesCount=" + (subcategories != null ? subcategories.size() : 0) +
+                ", productsCount=" + (products != null ? products.size() : 0) +
+                '}';
+    }
 }

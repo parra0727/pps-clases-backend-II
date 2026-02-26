@@ -1,52 +1,28 @@
 package co.edu.cesde.pps.model;
 
+import jakarta.persistence.*;
+import lombok.*;
 import java.util.Objects;
 
-/**
- * Entidad OrderStatus - Catálogo de estados posibles de una orden.
- *
- * Ejemplos: pending, paid, shipped, delivered, cancelled
- *
- * Campos:
- * - orderStatusId: Identificador único del estado (PK)
- * - name: Nombre único del estado (UNIQUE)
- *
- * Relaciones (futuro - etapa02):
- * - 1:N con Order (un estado puede aplicar a múltiples órdenes)
- */
+@Entity
+@Table(name = "order_status")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class OrderStatus {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "order_status_id")
     private Long orderStatusId;
+
+    @Column(name = "name", nullable = false, unique = true, length = 50)
     private String name;
 
-    // Constructor vacío (requerido para JPA futuro)
-    public OrderStatus() {
-    }
-
-    // Constructor con campos obligatorios
-    public OrderStatus(String name) {
-        this.name = name;
-    }
-
-    // Getters y Setters
-
-    public Long getOrderStatusId() {
-        return orderStatusId;
-    }
-
-    public void setOrderStatusId(Long orderStatusId) {
-        this.orderStatusId = orderStatusId;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    // equals y hashCode basados en ID
+    @Column(name = "description", length = 255)
+    private String description;
 
     @Override
     public boolean equals(Object o) {
@@ -60,8 +36,6 @@ public class OrderStatus {
     public int hashCode() {
         return Objects.hash(orderStatusId);
     }
-
-    // toString sin navegación a objetos relacionados
 
     @Override
     public String toString() {

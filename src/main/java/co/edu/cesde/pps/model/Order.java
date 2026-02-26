@@ -2,13 +2,14 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
-import lombok.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import lombok.*;
+import jakarta.persistence.*;
+
 
 /**
  * Entidad Order - Representa una compra finalizada (pedido/orden).
@@ -44,46 +45,61 @@ import java.util.Objects;
  * - 1:N con OrderItem (items de la orden)
  * - 1:N con Payment (pagos asociados, puede haber reintentos)
  */
+@Entity
+@Table (name = "orders")
+
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
-public class Order {
 
+public class Order {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "order_id")
     private Long orderId;
+    @Column(name = "order_number", unique = true, nullable = false, length = 50)
     private String orderNumber;
-    private Long userId; // NOT NULL - checkout requiere usuario registrado
-    private Long orderStatusId;
-    private Long shippingAddressId;
-    private Long billingAddressId;
-    private BigDecimal subtotal;
-    private BigDecimal tax;
-    private BigDecimal shippingCost;
-    private BigDecimal total;
-    private LocalDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_status_id", nullable = false)
+    private OrderStatus orderStatus;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "shipping_address_id", nullable = false)
+    private Address shippingAddress;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "billing_address_id", nullable = false)
+    private Address billingAddress;
+    @Column(nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal subtotal = BigDecimal.ZERO;
+    @Column(nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal tax = BigDecimal.ZERO;
+    @Column(nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal shippingCost = BigDecimal.ZERO;
+    @Column(nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal total = BigDecimal.ZERO;
+    @Column(nullable = false)
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     // Colección para relación 1:N con OrderItem
-    private List<OrderItem> items;
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<OrderItem> items = new ArrayList<>();
 
 
-    // Constructor con campos obligatorios
-    public Order(String orderNumber, Long userId, Long orderStatusId,
-                 Long shippingAddressId, Long billingAddressId) {
-        this.orderNumber = orderNumber;
-        this.userId = userId;
-        this.orderStatusId = orderStatusId;
-        this.shippingAddressId = shippingAddressId;
-        this.billingAddressId = billingAddressId;
-        this.subtotal = BigDecimal.ZERO;
-        this.tax = BigDecimal.ZERO;
-        this.shippingCost = BigDecimal.ZERO;
-        this.total = BigDecimal.ZERO;
-        this.createdAt = LocalDateTime.now();
-        this.items = new ArrayList<>();
-    }
-
+    // Setters personalizados con validación (override de Lombok)
 
     public void setSubtotal(BigDecimal subtotal) {
         ValidationUtils.validateNonNegative(subtotal, "subtotal");
@@ -105,11 +121,11 @@ public class Order {
         this.total = total;
     }
 
-
     // Método helper para calcular total automáticamente
     public BigDecimal calculateTotal() {
         return CalculationUtils.calculateOrderTotal(subtotal, tax, shippingCost);
     }
+
 
     // equals y hashCode basados en ID
 
@@ -126,5 +142,22 @@ public class Order {
         return Objects.hash(orderId);
     }
 
-    // toString sin navegación a objetos relacionados (solo IDs y tamaño de colección)
+    // toString personalizado sin navegación a objetos relacionados (solo IDs y tamaño de colección)
+
+    @Override
+    public String toString() {
+        return "Order{" +
+                "orderId=" + orderId +
+                ", orderNumber='" + orderNumber + '\'' +
+                ", userId=" + (user != null ? user.getUserId() : null) +
+                ", orderStatusId=" + (orderStatus != null ? orderStatus.getOrderStatusId() : null) +
+                ", shippingAddressId=" + (shippingAddress != null ? shippingAddress.getAddressId() : null) +
+                ", billingAddressId=" + (billingAddress != null ? billingAddress.getAddressId() : null) +
+                ", subtotal=" + subtotal +
+                ", tax=" + tax +
+                ", shippingCost=" + shippingCost +
+                ", total=" + total +
+                ", createdAt=" + createdAt +
+                '}';
+    }
 }

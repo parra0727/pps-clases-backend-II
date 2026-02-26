@@ -2,8 +2,9 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
-import lombok.*;
 
+import lombok.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.Objects;
 
@@ -38,30 +39,40 @@ import java.util.Objects;
  * - N:1 con Order (muchos items pertenecen a una orden)
  * - N:1 con Product (muchos items referencian a un producto)
  */
+@Entity
+@Table(name = "order_items")
+
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
 public class OrderItem {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "order_item_id")
     private Long orderItemId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_id", nullable = false)
     private Order order;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    @Column(nullable = false)
     private Integer quantity;
+
+    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
+
+    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal lineTotal;
 
 
-    // Constructor con campos obligatorios (lineTotal se calcula)
-    public OrderItem(Order order, Product product, Integer quantity, BigDecimal unitPrice) {
-        this.order = order;
-        this.product = product;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
-        this.lineTotal = calculateLineTotal();
-    }
+    // Setters personalizados con validación (override de Lombok)
 
     public void setQuantity(Integer quantity) {
         ValidationUtils.validatePositive(quantity, "quantity");
@@ -81,6 +92,7 @@ public class OrderItem {
         ValidationUtils.validateNonNegative(lineTotal, "lineTotal");
         this.lineTotal = lineTotal;
     }
+
 
     // Método helper para calcular total de la línea
     public BigDecimal calculateLineTotal() {
@@ -102,4 +114,17 @@ public class OrderItem {
         return Objects.hash(orderItemId);
     }
 
+    // toString sin navegación a objetos relacionados (solo IDs)
+
+    @Override
+    public String toString() {
+        return "OrderItem{" +
+                "orderItemId=" + orderItemId +
+                ", orderId=" + (order != null ? order.getOrderId() : null) +
+                ", productId=" + (product != null ? product.getProductId() : null) +
+                ", quantity=" + quantity +
+                ", unitPrice=" + unitPrice +
+                ", lineTotal=" + lineTotal +
+                '}';
+    }
 }

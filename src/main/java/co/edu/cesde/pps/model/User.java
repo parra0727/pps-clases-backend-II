@@ -1,8 +1,9 @@
 package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.UserStatus;
-import lombok.*;
 
+import lombok.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,39 +37,52 @@ import java.util.Objects;
  * NOTA: Los métodos de gestión bidireccional (addAddress, removeAddress) fueron movidos
  * a la capa de servicio (UserService) en etapa 05 para mantener el modelo limpio.
  */
+@Entity
+@Table (name = "users")
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
-public class User {
 
+
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
     private Long userId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "role_id", nullable = false)
     private Role role;
+    @Column(unique = true, nullable = false)
     private String email;
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+    @Column(name = "first_name", nullable = false)
     private String firstName;
+    @Column(name = "last_name", nullable = false)
     private String lastName;
     private String phone;
-    private UserStatus status;
+    @Enumerated(EnumType.STRING)
+    private UserStatus status = UserStatus.ACTIVE;// Por defecto activo al crear
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 
     // Colecciones para relaciones 1:N
-    private List<Address> addresses;
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
 
-    // Constructor con campos obligatorios
-    public User(Role role, String email, String passwordHash, String firstName, String lastName) {
-        this.role = role;
-        this.email = email;
-        this.passwordHash = passwordHash;
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.status = UserStatus.ACTIVE; // Por defecto activo
-        this.createdAt = LocalDateTime.now();
-        this.addresses = new ArrayList<>();
-    }
+    @Builder.Default
+    private List<Address> addresses = new ArrayList<>();
+
+
+
+
+
+
+
+
 
     // Métodos helper de consulta (sin efectos secundarios)
 
@@ -104,4 +118,20 @@ public class User {
         return Objects.hash(userId);
     }
 
+    // toString sin navegación a objetos relacionados (solo IDs y tamaño de colecciones)
+
+    @Override
+    public String toString() {
+        return "User{" +
+                "userId=" + userId +
+                ", role=" + (role != null ? role.getName() : "null") +
+                ", email='" + email + '\'' +
+                ", firstName='" + firstName + '\'' +
+                ", lastName='" + lastName + '\'' +
+                ", phone='" + phone + '\'' +
+                ", status=" + status +
+                ", createdAt=" + createdAt +
+                ", addressesCount=" + (addresses != null ? addresses.size() : 0) +
+                '}';
+    }
 }
