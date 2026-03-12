@@ -38,14 +38,18 @@ public class UserSession {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "session_id")
     private Long sessionId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = true)
     private User user;
+
     @Column(unique = true, nullable = false, length = 100)
     private String sessionToken;
+
     @Column(name = "created_at", nullable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now(); // Se asigna al crear
+
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 

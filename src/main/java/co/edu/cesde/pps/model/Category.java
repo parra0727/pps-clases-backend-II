@@ -46,11 +46,14 @@ public class Category {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "category_id")
     private Long categoryId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
     private Category parent; // Nullable - NULL para categorías raíz
+
     @Column (unique = true, nullable = false, length = 100)
     private String name;
+
     @Column (unique = true, nullable = false, length = 100)
     private String slug;
 

@@ -2,6 +2,7 @@ package co.edu.cesde.pps.model;
 
 import co.edu.cesde.pps.enums.UserStatus;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.*;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -39,14 +40,11 @@ import java.util.Objects;
  */
 @Entity
 @Table (name = "users")
-
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-
-
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,33 +54,36 @@ public class User {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
+
     @Column(unique = true, nullable = false)
     private String email;
+
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+
     @Column(name = "first_name", nullable = false)
     private String firstName;
+
     @Column(name = "last_name", nullable = false)
     private String lastName;
+
+    @Column(name="phone", length = 20)
     private String phone;
+
     @Enumerated(EnumType.STRING)
+    @Column(name="status", nullable = false,length = 20)
+    @Builder.Default
     private UserStatus status = UserStatus.ACTIVE;// Por defecto activo al crear
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
+
+    @Column(name = "created_at",nullable = false)
+    @Builder.Default
+    private LocalDateTime createdAt= LocalDateTime.now(); // Se asigna al crear
 
     // Colecciones para relaciones 1:N
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-
+    @JsonManagedReference("user-addresses")
     @Builder.Default
     private List<Address> addresses = new ArrayList<>();
-
-
-
-
-
-
-
-
 
     // Métodos helper de consulta (sin efectos secundarios)
 

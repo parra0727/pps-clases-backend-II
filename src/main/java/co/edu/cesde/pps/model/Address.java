@@ -1,7 +1,7 @@
 package co.edu.cesde.pps.model;
-
 import co.edu.cesde.pps.enums.AddressType;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import lombok.*;
 import jakarta.persistence.*;
 import java.util.Objects;
@@ -48,6 +48,7 @@ public class Address {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonBackReference("address-user") // Para evitar referencia circular en JSON
     private User user;
 
     @Enumerated(EnumType.STRING)

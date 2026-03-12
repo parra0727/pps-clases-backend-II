@@ -28,6 +28,7 @@ public class PaymentMethod {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "payment_method_id")
     private Long paymentMethodId;
+
     @Column(unique = true, nullable = false, length = 50)
     private String name;
 

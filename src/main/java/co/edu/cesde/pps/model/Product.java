@@ -45,22 +45,30 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "product_id")
     private Long productId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
     @Column(unique = true, nullable = false)
     private String sku;
+
     @Column(unique = true, nullable = false, length = 100)
     private String name;
+
     @Column(columnDefinition = "TEXT")
     private String description;
+
     @Column (nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
+
     @Column (name = "stock_qty", nullable = false)
     private Integer stockQty;
+
     @Column (name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true; // Por defecto activo
+
     @Column (name = "created_at", nullable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

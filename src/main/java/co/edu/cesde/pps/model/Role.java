@@ -28,9 +28,9 @@ import java.util.Objects;
 public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-
     @Column (name = "role_id")
     private Long roleId;
+
     @Column(unique = true, nullable = false)
     private String name;
     private String description;
