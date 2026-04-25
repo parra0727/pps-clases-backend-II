@@ -1,21 +1,36 @@
 spring:
   application:
-    name: product-purchase-service
+    name: product-purchasing-system
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:pps_db}?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:parra0727}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 30000
   jpa:
     hibernate:
-      ddl-auto: ${DB_DDL_AUTO:update}
+      ddl-auto: ${DB_DDL_AUTO:none}
     open-in-view: false
-    show-sql: ${DB_SHOW_SQL:true}
+    show-sql: ${DB_SHOW_SQL:false}
     properties:
-        hibernate:
-          format_sql: true
-          use_sql_comments: true
-          dialect: org.hibernate.dialect.MySQL8Dialect
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
   sql:
     init:
-     mode: never
+      mode: never
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+
+logging:
+  level:
+    co.edu.cesde.pps: ${LOG_LEVEL:INFO}
+    org.hibernate.SQL: ${LOG_SQL_LEVEL:WARN}
+    org.hibernate.orm.jdbc.bind: ${LOG_SQL_BIND_LEVEL:OFF}
