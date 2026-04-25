@@ -9,57 +9,59 @@ import co.edu.cesde.pps.exception.InvalidCartStateException;
 import co.edu.cesde.pps.exception.ValidationException;
 import co.edu.cesde.pps.mapper.CartMapper;
 import co.edu.cesde.pps.model.*;
+import co.edu.cesde.pps.repository.CartRepository;
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.List;
 
+@Service
+@Transactional(readOnly = true)
 public class CartService {
 
     private final CartMapper cartMapper;
+    private final CartRepository cartRepository;
     private final UserService userService;
+    private final UserSessionService userSessionService;
     private final ProductService productService;
-    private final List<Cart> cartsInMemory;
 
-    public CartService(UserService userService, ProductService productService) {
+    public CartService(CartRepository cartRepository,
+                       UserService userService,
+                       UserSessionService userSessionService,
+                       ProductService productService) {
         this.cartMapper = new CartMapper();
+        this.cartRepository = cartRepository;
         this.userService = userService;
+        this.userSessionService = userSessionService;
         this.productService = productService;
-        this.cartsInMemory = new ArrayList<>();
     }
 
+    @Transactional
     public CartDTO createCartForGuest(Long sessionId) {
-
+        UserSession session = userSessionService.findByIdOrThrow(sessionId);
         Cart cart = Cart.builder()
-                .cartId(generateNextId())
                 .user(null)
+                .session(session)
                 .status(CartStatus.OPEN)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .items(new ArrayList<>())
                 .build();
-
-        cartsInMemory.add(cart);
+        cart = cartRepository.save(cart);
         return cartMapper.toDTO(cart);
     }
 
-    public CartDTO createCartForUser(Long userId) {
-
+    @Transactional
+    public CartDTO createCartForUser(Long userId, Long sessionId) {
         User user = userService.findUserEntityOrThrow(userId);
-
+        UserSession session = userSessionService.findByIdOrThrow(sessionId);
         Cart cart = Cart.builder()
-                .cartId(generateNextId())
                 .user(user)
+                .session(session)
                 .status(CartStatus.OPEN)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .items(new ArrayList<>())
                 .build();
-
-        cartsInMemory.add(cart);
+        cart = cartRepository.save(cart);
         return cartMapper.toDTO(cart);
     }
 
@@ -67,15 +69,13 @@ public class CartService {
         return cartMapper.toDTO(findCartEntityOrThrow(cartId));
     }
 
+    @Transactional
     public CartDTO addItem(Long cartId, Long productId, Integer quantity) {
-
         ValidationUtils.validatePositive(quantity, "quantity");
-
         Cart cart = findCartEntityOrThrow(cartId);
 
         if (cart.getStatus() != CartStatus.OPEN) {
-            throw new InvalidCartStateException(cartId, cart.getStatus(),
-                    CartStatus.OPEN, "add item");
+            throw new InvalidCartStateException(cartId, cart.getStatus(), CartStatus.OPEN, "add item");
         }
 
         Product product = productService.findProductEntityOrThrow(productId);
@@ -95,38 +95,72 @@ public class CartService {
                 .orElse(null);
 
         if (existingItem != null) {
-
             int newQuantity = existingItem.getQuantity() + quantity;
-
             if (!CalculationUtils.hasEnoughStock(product.getStockQty(), newQuantity)) {
                 throw new InsufficientStockException(productId, product.getSku(),
                         newQuantity, product.getStockQty());
             }
-
             existingItem.setQuantity(newQuantity);
-
         } else {
-
             CartItem newItem = CartItem.builder()
-                    .cartItemId(generateNextCartItemId())
                     .cart(cart)
                     .product(product)
                     .quantity(quantity)
                     .unitPrice(product.getPrice())
                     .addedAt(LocalDateTime.now())
                     .build();
-
             cart.getItems().add(newItem);
         }
 
-        touchCart(cart);
+        cart.setUpdatedAt(LocalDateTime.now());
+        cart = cartRepository.save(cart);
         return cartMapper.toDTO(cart);
     }
 
-    public CartDTO mergeGuestCartToUserCart(Long guestCartId, Long userId) {
+    @Transactional
+    public CartDTO updateItemQuantity(Long cartId, Long productId, Integer quantity) {
+        ValidationUtils.validatePositive(quantity, "quantity");
+        Cart cart = findCartEntityOrThrow(cartId);
 
+        if (cart.getStatus() != CartStatus.OPEN) {
+            throw new InvalidCartStateException(cartId, cart.getStatus(), CartStatus.OPEN, "update item");
+        }
+
+        CartItem item = cart.getItems().stream()
+                .filter(i -> i.getProduct().getProductId().equals(productId))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("CartItem for product " + productId));
+
+        Product product = item.getProduct();
+        if (!CalculationUtils.hasEnoughStock(product.getStockQty(), quantity)) {
+            throw new InsufficientStockException(productId, product.getSku(),
+                    quantity, product.getStockQty());
+        }
+
+        item.setQuantity(quantity);
+        cart.setUpdatedAt(LocalDateTime.now());
+        cart = cartRepository.save(cart);
+        return cartMapper.toDTO(cart);
+    }
+
+    @Transactional
+    public CartDTO removeItem(Long cartId, Long productId) {
+        Cart cart = findCartEntityOrThrow(cartId);
+
+        if (cart.getStatus() != CartStatus.OPEN) {
+            throw new InvalidCartStateException(cartId, cart.getStatus(), CartStatus.OPEN, "remove item");
+        }
+
+        cart.getItems().removeIf(item -> item.getProduct().getProductId().equals(productId));
+        cart.setUpdatedAt(LocalDateTime.now());
+        cart = cartRepository.save(cart);
+        return cartMapper.toDTO(cart);
+    }
+
+    @Transactional
+    public CartDTO mergeGuestCartToUserCart(Long guestCartId, Long userId) {
         Cart guestCart = findCartEntityOrThrow(guestCartId);
-        Cart userCart = findOrCreateOpenCartForUser(userId);
+        Cart userCart = findOrCreateOpenCartForUser(userId, guestCart.getSession().getSessionId());
 
         if (guestCart.getStatus() != CartStatus.OPEN) {
             throw new InvalidCartStateException(guestCartId,
@@ -144,114 +178,69 @@ public class CartService {
         }
 
         for (CartItem guestItem : new ArrayList<>(guestCart.getItems())) {
-
             Product product = guestItem.getProduct();
             Integer guestQuantity = guestItem.getQuantity();
 
             CartItem userItem = userCart.getItems().stream()
-                    .filter(item -> item.getProduct().getProductId()
-                            .equals(product.getProductId()))
+                    .filter(item -> item.getProduct().getProductId().equals(product.getProductId()))
                     .findFirst()
                     .orElse(null);
 
             if (userItem != null) {
-
                 int totalQuantity = userItem.getQuantity() + guestQuantity;
-
                 if (!CalculationUtils.hasEnoughStock(product.getStockQty(), totalQuantity)) {
                     throw new InsufficientStockException(product.getProductId(),
                             product.getSku(), totalQuantity, product.getStockQty());
                 }
-
                 userItem.setQuantity(totalQuantity);
-
                 if (guestItem.getAddedAt().isAfter(userItem.getAddedAt())) {
                     userItem.setUnitPrice(guestItem.getUnitPrice());
                 }
-
             } else {
-
                 if (!CalculationUtils.hasEnoughStock(product.getStockQty(), guestQuantity)) {
                     throw new InsufficientStockException(product.getProductId(),
                             product.getSku(), guestQuantity, product.getStockQty());
                 }
-
                 CartItem newItem = CartItem.builder()
-                        .cartItemId(generateNextCartItemId())
                         .cart(userCart)
                         .product(product)
                         .quantity(guestQuantity)
                         .unitPrice(guestItem.getUnitPrice())
                         .addedAt(guestItem.getAddedAt())
                         .build();
-
                 userCart.getItems().add(newItem);
             }
         }
 
         guestCart.setStatus(CartStatus.ABANDONED);
-        touchCart(guestCart);
-        touchCart(userCart);
+        guestCart.setUpdatedAt(LocalDateTime.now());
+        cartRepository.save(guestCart);
 
+        userCart.setUpdatedAt(LocalDateTime.now());
+        userCart = cartRepository.save(userCart);
         return cartMapper.toDTO(userCart);
     }
 
     public BigDecimal calculateCartTotal(Long cartId) {
-        Cart cart = findCartEntityOrThrow(cartId);
-        return cart.calculateTotal();
+        return findCartEntityOrThrow(cartId).calculateTotal();
     }
 
     public Cart findCartEntityOrThrow(Long cartId) {
-        return cartsInMemory.stream()
-                .filter(c -> c.getCartId().equals(cartId))
-                .findFirst()
+        return cartRepository.findById(cartId)
                 .orElseThrow(() -> new EntityNotFoundException("Cart", cartId));
     }
 
-    private Cart findOrCreateOpenCartForUser(Long userId) {
-
-        User user = userService.findUserEntityOrThrow(userId);
-
-        Cart cart = cartsInMemory.stream()
-                .filter(c -> c.getUser() != null &&
-                        c.getUser().getUserId().equals(userId) &&
-                        c.getStatus() == CartStatus.OPEN)
-                .findFirst()
-                .orElse(null);
-
-        if (cart == null) {
-
-            cart = Cart.builder()
-                    .cartId(generateNextId())
-                    .user(user)
-                    .status(CartStatus.OPEN)
-                    .createdAt(LocalDateTime.now())
-                    .updatedAt(LocalDateTime.now())
-                    .items(new ArrayList<>())
-                    .build();
-
-            cartsInMemory.add(cart);
-        }
-
-        return cart;
-    }
-
-    private void touchCart(Cart cart) {
-        cart.setUpdatedAt(LocalDateTime.now());
-    }
-
-    private Long generateNextId() {
-        return cartsInMemory.stream()
-                .mapToLong(Cart::getCartId)
-                .max()
-                .orElse(0L) + 1;
-    }
-
-    private Long generateNextCartItemId() {
-        return cartsInMemory.stream()
-                .flatMap(cart -> cart.getItems().stream())
-                .mapToLong(CartItem::getCartItemId)
-                .max()
-                .orElse(0L) + 1;
+    private Cart findOrCreateOpenCartForUser(Long userId, Long sessionId) {
+        return cartRepository.findByUser_UserIdAndStatus(userId, CartStatus.OPEN)
+                .orElseGet(() -> {
+                    User user = userService.findUserEntityOrThrow(userId);
+                    UserSession session = userSessionService.findByIdOrThrow(sessionId);
+                    Cart newCart = Cart.builder()
+                            .user(user)
+                            .session(session)
+                            .status(CartStatus.OPEN)
+                            .build();
+                    return cartRepository.save(newCart);
+                });
     }
 }

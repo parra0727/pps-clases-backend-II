@@ -9,10 +9,9 @@ import co.edu.cesde.pps.model.User;
 import co.edu.cesde.pps.repository.RoleRepository;
 import co.edu.cesde.pps.repository.UserRepository;
 import co.edu.cesde.pps.util.ValidationUtils;
-import co.edu.cesde.pps.config.AppConfig;
 import co.edu.cesde.pps.enums.UserStatus;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,10 +33,8 @@ public class UserService {
     @Transactional
     public UserDTO registerUser(String email, String passwordHash, String firstName,
                                 String lastName, String phone) {
-
         ValidationUtils.validateEmail(email, "email");
         ValidationUtils.validateNotBlank(passwordHash, "passwordHash");
-        ValidationUtils.validateMinLength(passwordHash, AppConfig.getMinPasswordLength(), "password");
         ValidationUtils.validateNotBlank(firstName, "firstName");
         ValidationUtils.validateNotBlank(lastName, "lastName");
 
@@ -49,37 +46,59 @@ public class UserService {
             throw new DuplicateEntityException("User", "email", email);
         }
 
-        // Obtener rol por defecto (CUSTOMER con roleId = 2)
-        Role defaultRole = roleRepository.findById(2L)
-                .orElseThrow(() -> new EntityNotFoundException("Role", 2L));
+        Role defaultRole = resolveRoleOrThrow("CUSTOMER");
 
-        // Crear usuario con Builder
         User user = User.builder()
                 .role(defaultRole)
-                .email(email.toLowerCase().trim())
+                .email(normalizeEmail(email))
                 .passwordHash(passwordHash)
                 .firstName(firstName.trim())
                 .lastName(lastName.trim())
-                .phone(phone != null ? phone.trim() : null)
+                .phone(normalizePhone(phone))
                 .status(UserStatus.ACTIVE)
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        // Guardar en la base de datos
         user = userRepository.save(user);
+        return userMapper.toDTO(user);
+    }
 
+    @Transactional
+    public UserDTO createAdminUser(String email, String passwordHash, String firstName,
+                                   String lastName, String phone) {
+        ValidationUtils.validateEmail(email, "email");
+        ValidationUtils.validateNotBlank(passwordHash, "passwordHash");
+        ValidationUtils.validateNotBlank(firstName, "firstName");
+        ValidationUtils.validateNotBlank(lastName, "lastName");
+
+        if (existsByEmail(email)) {
+            throw new DuplicateEntityException("User", "email", email);
+        }
+
+        Role adminRole = resolveRoleOrThrow("ADMIN");
+
+        User user = User.builder()
+                .role(adminRole)
+                .email(normalizeEmail(email))
+                .passwordHash(passwordHash)
+                .firstName(firstName.trim())
+                .lastName(lastName.trim())
+                .phone(normalizePhone(phone))
+                .status(UserStatus.ACTIVE)
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        user = userRepository.save(user);
         return userMapper.toDTO(user);
     }
 
     public UserDTO findById(Long userId) {
-        User user = findUserEntityOrThrow(userId);
-        return userMapper.toDTO(user);
+        return userMapper.toDTO(findUserEntityOrThrow(userId));
     }
 
     public UserDTO findByEmail(String email) {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new EntityNotFoundException("User with email: " + email));
-
         return userMapper.toDTO(user);
     }
 
@@ -89,7 +108,6 @@ public class UserService {
 
     @Transactional
     public UserDTO updateProfile(Long userId, String firstName, String lastName, String phone) {
-
         User user = findUserEntityOrThrow(userId);
 
         if (firstName != null) {
@@ -111,9 +129,21 @@ public class UserService {
             }
         }
 
-        // Guardar cambios en la base de datos
         user = userRepository.save(user);
         return userMapper.toDTO(user);
+    }
+
+    @Transactional
+    public UserDTO updateAdminUser(Long userId, String firstName, String lastName, String phone) {
+        return updateProfile(userId, firstName, lastName, phone);
+    }
+
+    @Transactional
+    public void updatePasswordHash(Long userId, String newPasswordHash) {
+        User user = findUserEntityOrThrow(userId);
+        ValidationUtils.validateNotBlank(newPasswordHash, "passwordHash");
+        user.setPasswordHash(newPasswordHash);
+        userRepository.save(user);
     }
 
     @Transactional
@@ -132,4 +162,21 @@ public class UserService {
                 .orElseThrow(() -> new EntityNotFoundException("User", userId));
     }
 
+    public User findUserEntityByEmailOrThrow(String email) {
+        return userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new EntityNotFoundException("User with email: " + email));
+    }
+
+    private Role resolveRoleOrThrow(String roleName) {
+        return roleRepository.findByNameIgnoreCase(roleName)
+                .orElseThrow(() -> new EntityNotFoundException("Role with name: " + roleName));
+    }
+
+    private String normalizeEmail(String email) {
+        return email != null ? email.toLowerCase().trim() : null;
+    }
+
+    private String normalizePhone(String phone) {
+        return (phone != null && !phone.isBlank()) ? phone.trim() : null;
+    }
 }

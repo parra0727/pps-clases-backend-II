@@ -1,5 +1,6 @@
 package co.edu.cesde.pps.service;
 
+import co.edu.cesde.pps.config.AppConfig;
 import co.edu.cesde.pps.dto.OrderDTO;
 import co.edu.cesde.pps.enums.CartStatus;
 import co.edu.cesde.pps.exception.EntityNotFoundException;
@@ -8,8 +9,11 @@ import co.edu.cesde.pps.exception.InvalidCartStateException;
 import co.edu.cesde.pps.exception.ValidationException;
 import co.edu.cesde.pps.mapper.OrderMapper;
 import co.edu.cesde.pps.model.*;
+import co.edu.cesde.pps.repository.OrderRepository;
+import co.edu.cesde.pps.repository.OrderStatusRepository;
 import co.edu.cesde.pps.util.CalculationUtils;
-import co.edu.cesde.pps.config.AppConfig;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -19,44 +23,42 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
 
+@Service
+@Transactional(readOnly = true)
 public class OrderService {
 
     private final OrderMapper orderMapper;
+    private final OrderRepository orderRepository;
+    private final OrderStatusRepository orderStatusRepository;
     private final UserService userService;
     private final CartService cartService;
     private final AddressService addressService;
     private final ProductService productService;
+    private final Random random = new Random();
 
-    private final List<Order> ordersInMemory;
-    private final Random random;
-
-    public OrderService(UserService userService,
+    public OrderService(OrderRepository orderRepository,
+                        OrderStatusRepository orderStatusRepository,
+                        UserService userService,
                         CartService cartService,
                         AddressService addressService,
                         ProductService productService) {
         this.orderMapper = new OrderMapper();
+        this.orderRepository = orderRepository;
+        this.orderStatusRepository = orderStatusRepository;
         this.userService = userService;
         this.cartService = cartService;
         this.addressService = addressService;
         this.productService = productService;
-        this.ordersInMemory = new ArrayList<>();
-        this.random = new Random();
     }
 
-    public OrderDTO checkout(Long userId,
-                             Long cartId,
-                             Long shippingAddressId,
-                             Long billingAddressId) {
-
-        // 1. Validar usuario
+    @Transactional
+    public OrderDTO checkout(Long userId, Long cartId,
+                             Long shippingAddressId, Long billingAddressId) {
         userService.findUserEntityOrThrow(userId);
-
-        // 2. Validar carrito
         Cart cart = cartService.findCartEntityOrThrow(cartId);
 
         if (cart.getStatus() != CartStatus.OPEN) {
-            throw new InvalidCartStateException(cartId, cart.getStatus(),
-                    CartStatus.OPEN, "checkout");
+            throw new InvalidCartStateException(cartId, cart.getStatus(), CartStatus.OPEN, "checkout");
         }
 
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
@@ -67,7 +69,6 @@ public class OrderService {
             throw new ValidationException("Cart does not belong to user");
         }
 
-        // 3. Validar direcciones
         Address shippingAddress = addressService.findAddressEntityOrThrow(shippingAddressId);
         Address billingAddress = addressService.findAddressEntityOrThrow(billingAddressId);
 
@@ -79,48 +80,37 @@ public class OrderService {
             throw new ValidationException("Billing address does not belong to user");
         }
 
-        // 4. Validar stock
         for (CartItem item : cart.getItems()) {
             Product product = item.getProduct();
-
             if (!product.getIsActive()) {
-                throw new ValidationException(
-                        "Product '" + product.getName() + "' is no longer available");
+                throw new ValidationException("Product '" + product.getName() + "' is no longer available");
             }
-
-            if (!CalculationUtils.hasEnoughStock(
-                    product.getStockQty(), item.getQuantity())) {
-                throw new InsufficientStockException(
-                        product.getProductId(),
-                        product.getSku(),
-                        item.getQuantity(),
-                        product.getStockQty());
+            if (!CalculationUtils.hasEnoughStock(product.getStockQty(), item.getQuantity())) {
+                throw new InsufficientStockException(product.getProductId(), product.getSku(),
+                        item.getQuantity(), product.getStockQty());
             }
         }
 
-        // 5. Crear orden con Builder
+        OrderStatus pendingStatus = orderStatusRepository.findByNameIgnoreCase("PENDING")
+                .orElseThrow(() -> new EntityNotFoundException("OrderStatus with name: PENDING"));
+
         String orderNumber = generateOrderNumber();
 
         Order order = Order.builder()
-                .orderId(generateNextId())
                 .orderNumber(orderNumber)
                 .user(cart.getUser())
+                .orderStatus(pendingStatus)
                 .shippingAddress(shippingAddress)
                 .billingAddress(billingAddress)
                 .createdAt(LocalDateTime.now())
                 .items(new ArrayList<>())
                 .build();
 
-        // 6. Copiar items usando Builder
         for (CartItem cartItem : cart.getItems()) {
-
-            BigDecimal lineTotal =
-                    CalculationUtils.calculateOrderItemLineTotal(
-                            cartItem.getUnitPrice(),
-                            cartItem.getQuantity());
+            BigDecimal lineTotal = CalculationUtils.calculateOrderItemLineTotal(
+                    cartItem.getUnitPrice(), cartItem.getQuantity());
 
             OrderItem orderItem = OrderItem.builder()
-                    .orderItemId(generateNextOrderItemId())
                     .order(order)
                     .product(cartItem.getProduct())
                     .quantity(cartItem.getQuantity())
@@ -131,7 +121,6 @@ public class OrderService {
             order.getItems().add(orderItem);
         }
 
-        // 7. Calcular totales
         List<BigDecimal> lineTotals = order.getItems().stream()
                 .map(OrderItem::getLineTotal)
                 .collect(Collectors.toList());
@@ -139,28 +128,22 @@ public class OrderService {
         BigDecimal subtotal = CalculationUtils.calculateOrderSubtotal(lineTotals);
         BigDecimal taxRate = BigDecimal.valueOf(AppConfig.getDefaultTaxRate());
         BigDecimal tax = CalculationUtils.calculateTax(subtotal, taxRate);
-        BigDecimal shippingCost = calculateShippingCost(subtotal);
-        BigDecimal total = CalculationUtils.calculateOrderTotal(
-                subtotal, tax, shippingCost);
+        BigDecimal shippingCost = CalculationUtils.calculateShippingCost(subtotal, 1);
+        BigDecimal total = CalculationUtils.calculateOrderTotal(subtotal, tax, shippingCost);
 
         order.setSubtotal(subtotal);
         order.setTax(tax);
         order.setShippingCost(shippingCost);
         order.setTotal(total);
 
-        // 8. Actualizar stock
         for (CartItem item : cart.getItems()) {
-            productService.decreaseStock(
-                    item.getProduct().getProductId(),
-                    item.getQuantity());
+            productService.decreaseStock(item.getProduct().getProductId(), item.getQuantity());
         }
 
-        // 9. Marcar carrito como CONVERTED
         cart.setStatus(CartStatus.CONVERTED);
         cart.setUpdatedAt(LocalDateTime.now());
 
-        ordersInMemory.add(order);
-
+        order = orderRepository.save(order);
         return orderMapper.toDTO(order);
     }
 
@@ -169,60 +152,32 @@ public class OrderService {
     }
 
     public OrderDTO findByOrderNumber(String orderNumber) {
-        Order order = ordersInMemory.stream()
-                .filter(o -> o.getOrderNumber().equalsIgnoreCase(orderNumber))
-                .findFirst()
-                .orElseThrow(() ->
-                        new EntityNotFoundException("Order with number: " + orderNumber));
-
+        Order order = orderRepository.findByOrderNumberIgnoreCase(orderNumber)
+                .orElseThrow(() -> new EntityNotFoundException("Order with number: " + orderNumber));
         return orderMapper.toDTO(order);
     }
 
     public List<OrderDTO> findOrdersByUser(Long userId) {
         userService.findUserEntityOrThrow(userId);
-
-        List<Order> userOrders = ordersInMemory.stream()
-                .filter(o -> o.getUser() != null &&
-                        o.getUser().getUserId().equals(userId))
-                .collect(Collectors.toList());
-
-        return orderMapper.toDTOList(userOrders);
+        return orderMapper.toDTOList(orderRepository.findByUser_UserId(userId));
     }
 
     public Order findOrderEntityOrThrow(Long orderId) {
-        return ordersInMemory.stream()
-                .filter(o -> o.getOrderId().equals(orderId))
-                .findFirst()
-                .orElseThrow(() ->
-                        new EntityNotFoundException("Order", orderId));
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException("Order", orderId));
     }
 
     public String generateOrderNumber() {
         String prefix = AppConfig.getOrderNumberPrefix();
-        String date = LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        String randomPart =
-                String.format("%06d", random.nextInt(1000000));
+        String date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String randomPart = String.format("%06d", random.nextInt(1000000));
+        String candidate = prefix + date + "-" + randomPart;
 
-        return prefix + date + "-" + randomPart;
-    }
+        while (orderRepository.existsByOrderNumberIgnoreCase(candidate)) {
+            randomPart = String.format("%06d", random.nextInt(1000000));
+            candidate = prefix + date + "-" + randomPart;
+        }
 
-    private BigDecimal calculateShippingCost(BigDecimal subtotal) {
-        return CalculationUtils.calculateShippingCost(subtotal, 1);
-    }
-
-    private Long generateNextId() {
-        return ordersInMemory.stream()
-                .mapToLong(Order::getOrderId)
-                .max()
-                .orElse(0L) + 1;
-    }
-
-    private Long generateNextOrderItemId() {
-        return ordersInMemory.stream()
-                .flatMap(order -> order.getItems().stream())
-                .mapToLong(OrderItem::getOrderItemId)
-                .max()
-                .orElse(0L) + 1;
+        return candidate;
     }
 }
