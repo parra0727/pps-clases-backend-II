@@ -1,0 +1,14 @@
+package co.edu.cesde.pps.web.dto.error;
+
+public enum ApiErrorCode {
+    VALIDATION_ERROR,
+    ENTITY_NOT_FOUND,
+    DUPLICATE_ENTITY,
+    AUTHENTICATION_ERROR,
+    AUTHORIZATION_ERROR,
+    BUSINESS_ERROR,
+    CART_ERROR,
+    INSUFFICIENT_STOCK,
+    INVALID_CART_STATE,
+    INTERNAL_ERROR
+}
