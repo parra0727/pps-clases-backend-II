@@ -4,9 +4,11 @@ import co.edu.cesde.pps.dto.ProductDTO;
 import co.edu.cesde.pps.exception.DuplicateEntityException;
 import co.edu.cesde.pps.exception.EntityNotFoundException;
 import co.edu.cesde.pps.exception.InsufficientStockException;
+import co.edu.cesde.pps.exception.ProductHasDependenciesException;
 import co.edu.cesde.pps.mapper.ProductMapper;
 import co.edu.cesde.pps.model.Category;
 import co.edu.cesde.pps.model.Product;
+import co.edu.cesde.pps.repository.OrderRepository;
 import co.edu.cesde.pps.repository.ProductRepository;
 import co.edu.cesde.pps.util.CalculationUtils;
 import co.edu.cesde.pps.util.ValidationUtils;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -23,23 +26,32 @@ public class ProductService {
 
     private final ProductMapper productMapper;
     private final ProductRepository productRepository;
+    private final OrderRepository orderRepository;
     private final CategoryService categoryService;
 
-    public ProductService(ProductRepository productRepository, CategoryService categoryService) {
+    public ProductService(ProductRepository productRepository,
+                          OrderRepository orderRepository,
+                          CategoryService categoryService) {
         this.productMapper = new ProductMapper();
         this.productRepository = productRepository;
+        this.orderRepository = orderRepository;
         this.categoryService = categoryService;
     }
 
     @Transactional
     public ProductDTO createProduct(ProductDTO productDTO) {
-        ValidationUtils.validateNotBlank(productDTO.getSku(), "sku");
         ValidationUtils.validateNotBlank(productDTO.getName(), "name");
         ValidationUtils.validateNonNegative(productDTO.getPrice(), "price");
         ValidationUtils.validateNonNegative(BigDecimal.valueOf(productDTO.getStockQty()), "stockQty");
 
-        if (existsBySku(productDTO.getSku())) {
-            throw new DuplicateEntityException("Product", "sku", productDTO.getSku());
+        String sku = productDTO.getSku();
+        if (sku == null || sku.isBlank()) {
+            do {
+                sku = "SKU-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            } while (existsBySku(sku));
+            productDTO.setSku(sku);
+        } else if (existsBySku(sku)) {
+            throw new DuplicateEntityException("Product", "sku", sku);
         }
 
         Category category = categoryService.findCategoryEntityOrThrow(productDTO.getCategoryId());
@@ -56,8 +68,11 @@ public class ProductService {
     public ProductDTO updateProduct(Long productId, ProductDTO productDTO) {
         Product product = findProductEntityOrThrow(productId);
 
-        if (!product.getSku().equalsIgnoreCase(productDTO.getSku()) && existsBySku(productDTO.getSku())) {
-            throw new DuplicateEntityException("Product", "sku", productDTO.getSku());
+        String newSku = productDTO.getSku();
+        if (newSku == null || newSku.isBlank()) {
+            productDTO.setSku(product.getSku());
+        } else if (!product.getSku().equalsIgnoreCase(newSku) && existsBySku(newSku)) {
+            throw new DuplicateEntityException("Product", "sku", newSku);
         }
 
         ValidationUtils.validateNotBlank(productDTO.getName(), "name");
@@ -70,6 +85,7 @@ public class ProductService {
         product.setPrice(productDTO.getPrice());
         product.setStockQty(productDTO.getStockQty());
         product.setIsActive(productDTO.getIsActive());
+        product.setImageUrl(productDTO.getImage());
 
         if (productDTO.getCategoryId() != null &&
                 !productDTO.getCategoryId().equals(product.getCategory().getCategoryId())) {
@@ -82,10 +98,20 @@ public class ProductService {
     }
 
     @Transactional
+    public ProductDTO toggleProductActive(Long productId, Boolean isActive) {
+        Product product = findProductEntityOrThrow(productId);
+        product.setIsActive(isActive);
+        product = productRepository.save(product);
+        return productMapper.toDTO(product);
+    }
+
+    @Transactional
     public void deleteProduct(Long productId) {
         Product product = findProductEntityOrThrow(productId);
-        product.setIsActive(false);
-        productRepository.save(product);
+        if (orderRepository.existsByItems_Product_ProductId(productId)) {
+            throw new ProductHasDependenciesException(productId);
+        }
+        productRepository.delete(product);
     }
 
     public ProductDTO findById(Long productId) {

@@ -5,8 +5,10 @@ import co.edu.cesde.pps.dto.CategoryDTO;
 import co.edu.cesde.pps.dto.ProductDTO;
 import co.edu.cesde.pps.web.dto.request.CategoryUpsertRequest;
 import co.edu.cesde.pps.web.dto.request.ProductUpsertRequest;
+import co.edu.cesde.pps.web.dto.request.ToggleActiveRequest;
 import co.edu.cesde.pps.web.dto.response.CategoryResponse;
 import co.edu.cesde.pps.web.dto.response.ProductResponse;
+import java.util.List;
 import co.edu.cesde.pps.web.mapper.WebRequestMapper;
 import co.edu.cesde.pps.web.mapper.WebResponseMapper;
 import co.edu.cesde.pps.web.security.AdminAccessGuard;
@@ -33,6 +35,23 @@ public class AdminProductController {
         this.requestMapper = requestMapper;
         this.responseMapper = responseMapper;
         this.adminAccessGuard = adminAccessGuard;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ProductResponse>> getAllProducts(HttpServletRequest request) {
+        adminAccessGuard.requireAdmin(request);
+        List<ProductDTO> products = catalogService.getAllProducts();
+        return ResponseEntity.ok(responseMapper.toProductResponseList(products));
+    }
+
+    @PatchMapping("/{productId}")
+    public ResponseEntity<ProductResponse> toggleProductActive(
+            @PathVariable Long productId,
+            @Valid @RequestBody ToggleActiveRequest body,
+            HttpServletRequest request) {
+        adminAccessGuard.requireAdmin(request);
+        ProductDTO product = catalogService.toggleProductActive(productId, body.isActive());
+        return ResponseEntity.ok(responseMapper.toProductResponse(product));
     }
 
     @PostMapping

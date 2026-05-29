@@ -18,4 +18,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByOrderStatus_OrderStatusId(Long orderStatusId);
 
     List<Order> findByCreatedAtBetween(LocalDateTime from, LocalDateTime to);
+
+    boolean existsByItems_Product_ProductId(Long productId);
 }

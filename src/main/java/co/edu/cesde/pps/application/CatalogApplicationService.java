@@ -53,8 +53,17 @@ public class CatalogApplicationService {
         categoryService.deleteCategory(id);
     }
 
+    public List<ProductDTO> getAllProducts() {
+        return productService.findAllProducts();
+    }
+
     public List<ProductDTO> getActiveProducts() {
         return productService.findActiveProducts();
+    }
+
+    @Transactional
+    public ProductDTO toggleProductActive(Long id, Boolean isActive) {
+        return productService.toggleProductActive(id, isActive);
     }
 
     public ProductDTO getProductById(Long id) {
