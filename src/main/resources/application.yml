@@ -1,6 +1,8 @@
 spring:
   application:
     name: product-purchasing-system
+  autoconfigure:
+    exclude: org.springdoc.core.configuration.SpringDocKotlinConfiguration
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:pps_db}?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
     username: ${DB_USER:}
@@ -25,12 +27,21 @@ spring:
     init:
       mode: never
 
-app:
-  cors:
-    allowed-origins: http://localhost:5173
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    try-it-out-enabled: true
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  show-actuator: false
 
 logging:
   level:
     co.edu.cesde.pps: ${LOG_LEVEL:INFO}
+    co.edu.cesde.pps.web.controller.CartController: DEBUG
+    co.edu.cesde.pps.application.CartApplicationService: DEBUG
+    co.edu.cesde.pps.web.advice.ApiExceptionHandler: DEBUG
     org.hibernate.SQL: ${LOG_SQL_LEVEL:WARN}
     org.hibernate.orm.jdbc.bind: ${LOG_SQL_BIND_LEVEL:OFF}
+    org.springframework.orm.jpa: WARN

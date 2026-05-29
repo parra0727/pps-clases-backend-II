@@ -11,9 +11,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -34,12 +37,31 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleNotReadableException(
+            HttpMessageNotReadableException ex, HttpServletRequest request) {
+        ApiErrorResponse response = errorResponseFactory.fromMessage(
+                ApiErrorCode.VALIDATION_ERROR, "Cuerpo de la solicitud inválido: " + ex.getMostSpecificCause().getMessage(),
+                request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiErrorResponse> handleBusinessException(
             BusinessException ex, HttpServletRequest request) {
         ApiErrorResponse response = errorResponseFactory.fromBusinessException(
                 ex, request.getRequestURI());
         return ResponseEntity.status(response.httpStatus()).body(response);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ApiErrorResponse> handleResourceNotFound(
+            Exception ex, HttpServletRequest request) {
+        ApiErrorResponse response = errorResponseFactory.fromMessage(
+                ApiErrorCode.ENTITY_NOT_FOUND,
+                "No se encontró el recurso: " + request.getRequestURI(),
+                request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
     @ExceptionHandler(Exception.class)
