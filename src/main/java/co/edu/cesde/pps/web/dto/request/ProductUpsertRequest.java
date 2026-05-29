@@ -8,11 +8,12 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 public record ProductUpsertRequest(
-        @NotBlank String sku,
+        String sku,
         @NotBlank String name,
         String description,
         @NotNull @DecimalMin("0.00") BigDecimal price,
         @NotNull @Min(0) Integer stockQty,
         Boolean isActive,
-        @NotNull Long categoryId
+        @NotNull Long categoryId,
+        String image
 ) {}

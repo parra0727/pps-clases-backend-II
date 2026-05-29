@@ -19,6 +19,7 @@ public class ProductDTO {
     private Long categoryId;
     private String categoryName;
     private String sku;
+    private String image;
     private String name;
     private String description;
     private BigDecimal price;
@@ -81,6 +82,14 @@ public class ProductDTO {
 
     public void setSku(String sku) {
         this.sku = sku;
+    }
+
+    public String getImage() {
+        return image;
+    }
+
+    public void setImage(String image) {
+        this.image = image;
     }
 
     public String getName() {

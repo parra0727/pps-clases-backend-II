@@ -3,7 +3,7 @@ package co.edu.cesde.pps.web.dto.response;
 import java.math.BigDecimal;
 
 public record ProductResponse(
-        Long productId,
+        @com.fasterxml.jackson.annotation.JsonProperty("id") Long productId,
         String sku,
         String name,
         String description,
@@ -11,5 +11,6 @@ public record ProductResponse(
         Integer stockQty,
         Boolean isActive,
         Long categoryId,
-        String categoryName
+        String categoryName,
+        String image
 ) {}

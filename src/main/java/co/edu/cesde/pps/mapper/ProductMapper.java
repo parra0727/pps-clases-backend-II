@@ -45,6 +45,7 @@ public class ProductMapper {
         dto.setPrice(product.getPrice());
         dto.setStockQty(product.getStockQty());
         dto.setIsActive(product.getIsActive());
+        dto.setImage(product.getImageUrl());
         dto.setCreatedAt(product.getCreatedAt());
 
         // Campos calculados
@@ -80,6 +81,7 @@ public class ProductMapper {
         product.setPrice(dto.getPrice());
         product.setStockQty(dto.getStockQty());
         product.setIsActive(dto.getIsActive());
+        product.setImageUrl(dto.getImage());
         product.setCreatedAt(dto.getCreatedAt());
 
         return product;

@@ -69,6 +69,9 @@ public class Product {
     @Builder.Default
     private Boolean isActive = true; // Por defecto activo
 
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     @Column (name = "created_at", nullable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

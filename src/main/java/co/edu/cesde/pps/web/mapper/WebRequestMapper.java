@@ -39,6 +39,7 @@ public class WebRequestMapper {
         dto.setStockQty(request.stockQty());
         dto.setIsActive(request.isActive() != null ? request.isActive() : true);
         dto.setCategoryId(request.categoryId());
+        dto.setImage(request.image());
         return dto;
     }
 }
