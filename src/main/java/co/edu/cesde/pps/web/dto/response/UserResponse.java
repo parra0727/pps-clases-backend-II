@@ -1,7 +1,7 @@
 package co.edu.cesde.pps.web.dto.response;
 
 public record UserResponse(
-        Long userId,
+        Long id,
         String email,
         String firstName,
         String lastName,

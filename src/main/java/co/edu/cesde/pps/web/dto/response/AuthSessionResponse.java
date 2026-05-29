@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 public record AuthSessionResponse(
         String sessionToken,
-        Long userId,
+        Long id,
         String email,
         String firstName,
         String lastName,

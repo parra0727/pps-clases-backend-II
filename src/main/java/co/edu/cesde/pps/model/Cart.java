@@ -114,7 +114,7 @@ public class Cart {
     @Builder.Default
     private List<CartItem> items = new ArrayList<>();
 
-
+    
 
     // Método helper para calcular total del carrito
     public BigDecimal calculateTotal() {

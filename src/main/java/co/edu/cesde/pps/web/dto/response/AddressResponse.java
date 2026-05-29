@@ -3,7 +3,7 @@ package co.edu.cesde.pps.web.dto.response;
 import co.edu.cesde.pps.enums.AddressType;
 
 public record AddressResponse(
-        Long addressId,
+        @com.fasterxml.jackson.annotation.JsonProperty("id") Long addressId,
         AddressType type,
         String line1,
         String line2,

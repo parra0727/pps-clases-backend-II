@@ -79,7 +79,7 @@ public class AddressController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{addressId}/default")
+    @PatchMapping("/{addressId}/default")
     public ResponseEntity<AddressResponse> setDefaultAddress(
             @PathVariable Long addressId, HttpServletRequest request) {
         String token = tokenExtractor.extractOrThrow(request);

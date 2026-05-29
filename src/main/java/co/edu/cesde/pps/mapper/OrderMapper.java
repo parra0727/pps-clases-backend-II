@@ -2,6 +2,7 @@ package co.edu.cesde.pps.mapper;
 
 import co.edu.cesde.pps.dto.OrderDTO;
 import co.edu.cesde.pps.dto.OrderItemDTO;
+import co.edu.cesde.pps.mapper.AddressMapper;
 import co.edu.cesde.pps.model.Order;
 import co.edu.cesde.pps.model.OrderItem;
 import co.edu.cesde.pps.util.MoneyUtils;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
  */
 public class OrderMapper {
 
+    private final AddressMapper addressMapper = new AddressMapper();
 
     /**
      * Convierte Order Entity a OrderDTO.
@@ -37,16 +39,21 @@ public class OrderMapper {
         dto.setOrderNumber(order.getOrderNumber());
         if (order.getUser() != null) {
             dto.setUserId(order.getUser().getUserId());
+            dto.setUserEmail(order.getUser().getEmail());
+            dto.setUserFullName(order.getUser().getFullName());
         }
 
-        // TODO: En etapa 06 con JPA, cargar user para obtener email y fullName
-        // Por ahora solo tenemos userId
+        if (order.getOrderStatus() != null) {
+            dto.setOrderStatusName(order.getOrderStatus().getName());
+        }
 
-        // TODO: En etapa 06 con JPA, cargar orderStatus para obtener nombre
-        // Por ahora solo tenemos orderStatusId
+        if (order.getShippingAddress() != null) {
+            dto.setShippingAddress(addressMapper.toDTO(order.getShippingAddress()));
+        }
 
-        // TODO: En etapa 06 con JPA, cargar addresses completas
-        // Por ahora solo tenemos addressIds
+        if (order.getBillingAddress() != null) {
+            dto.setBillingAddress(addressMapper.toDTO(order.getBillingAddress()));
+        }
 
         dto.setCreatedAt(order.getCreatedAt());
 

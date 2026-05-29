@@ -36,6 +36,10 @@ public class ErrorResponseFactory {
                 path, fieldErrors);
     }
 
+    public ApiErrorResponse fromMessage(ApiErrorCode code, String message, String path) {
+        return ApiErrorResponse.of(code, message, HttpStatus.BAD_REQUEST.value(), path);
+    }
+
     public ApiErrorResponse internalError(String path) {
         return ApiErrorResponse.of(ApiErrorCode.INTERNAL_ERROR,
                 "An unexpected error occurred", HttpStatus.INTERNAL_SERVER_ERROR.value(), path);

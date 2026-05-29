@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record CartResponse(
-        Long cartId,
+        @com.fasterxml.jackson.annotation.JsonProperty("id") Long cartId,
         Long sessionId,
         Long userId,
         CartStatus status,

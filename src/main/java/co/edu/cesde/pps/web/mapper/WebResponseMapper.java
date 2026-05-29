@@ -12,7 +12,7 @@ public class WebResponseMapper {
 
     public UserResponse toUserResponse(UserDTO dto) {
         return new UserResponse(
-                dto.getUserId(),
+                dto.getUserId(),  // maps to record field `id`
                 dto.getEmail(),
                 dto.getFirstName(),
                 dto.getLastName(),
@@ -77,7 +77,8 @@ public class WebResponseMapper {
                 dto.getStockQty(),
                 dto.getIsActive(),
                 dto.getCategoryId(),
-                dto.getCategoryName()
+                dto.getCategoryName(),
+                dto.getImage()
         );
     }
 

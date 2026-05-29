@@ -1,5 +1,6 @@
 package co.edu.cesde.pps.application;
 
+import co.edu.cesde.pps.dto.UserDTO;
 import co.edu.cesde.pps.exception.AuthenticationException;
 import co.edu.cesde.pps.model.User;
 import co.edu.cesde.pps.model.UserSession;
@@ -44,8 +45,19 @@ public class AuthApplicationService {
     }
 
     @Transactional
+    public UserSession createGuestSession() {
+        return userSessionService.createGuestSession();
+    }
+
+    @Transactional
     public void logout(String token) {
         UserSession session = userSessionService.findByTokenOrThrow(token);
         userSessionService.expireSession(session.getSessionId());
+    }
+
+    @Transactional(readOnly = true)
+    public UserDTO getCurrentUser(String token) {
+        User user = userSessionService.requireAuthenticatedUser(token);
+        return userService.findById(user.getUserId());
     }
 }

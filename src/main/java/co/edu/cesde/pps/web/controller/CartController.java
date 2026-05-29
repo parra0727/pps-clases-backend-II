@@ -10,12 +10,16 @@ import co.edu.cesde.pps.web.mapper.WebResponseMapper;
 import co.edu.cesde.pps.web.security.BearerTokenExtractor;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping(ApiRoutes.CART)
 public class CartController {
+
+    private static final Logger log = LoggerFactory.getLogger(CartController.class);
 
     private final CartApplicationService cartService;
     private final WebResponseMapper responseMapper;
@@ -29,11 +33,21 @@ public class CartController {
         this.tokenExtractor = tokenExtractor;
     }
 
-    @GetMapping
+    @GetMapping({"", "/me"})
     public ResponseEntity<CartResponse> getCart(HttpServletRequest request) {
+        log.info("[CART] GET /cart/me - extrayendo token");
         String token = tokenExtractor.extractOrThrow(request);
+        log.info("[CART] Token extraído OK ({}...)", token.substring(0, Math.min(8, token.length())));
+
+        log.info("[CART] Llamando getOrCreateUserCart");
         CartDTO cart = cartService.getOrCreateUserCart(token);
-        return ResponseEntity.ok(responseMapper.toCartResponse(cart));
+        log.info("[CART] CartDTO recibido: id={}, userId={}, items={}, total={}",
+                cart.getCartId(), cart.getUserId(), cart.getItemsCount(), cart.getTotal());
+
+        log.info("[CART] Mapeando a CartResponse");
+        CartResponse response = responseMapper.toCartResponse(cart);
+        log.info("[CART] Respuesta lista. Retornando 200 OK");
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/items")

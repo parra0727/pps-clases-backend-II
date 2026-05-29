@@ -41,7 +41,7 @@ public class OrderController {
                 .body(responseMapper.toOrderResponse(order));
     }
 
-    @GetMapping
+    @GetMapping("/me")
     public ResponseEntity<List<OrderResponse>> getMyOrders(HttpServletRequest request) {
         String token = tokenExtractor.extractOrThrow(request);
         List<OrderDTO> orders = orderService.getMyOrders(token);

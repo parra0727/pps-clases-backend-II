@@ -8,12 +8,16 @@ import co.edu.cesde.pps.model.UserSession;
 import co.edu.cesde.pps.repository.CartRepository;
 import co.edu.cesde.pps.service.CartService;
 import co.edu.cesde.pps.service.UserSessionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
 public class CartApplicationService {
+
+    private static final Logger log = LoggerFactory.getLogger(CartApplicationService.class);
 
     private final CartMapper cartMapper;
     private final CartService cartService;
@@ -31,22 +35,50 @@ public class CartApplicationService {
 
     @Transactional
     public CartDTO getOrCreateGuestCart(String token) {
+        log.info("[CartApp] getOrCreateGuestCart - buscando sesión por token");
         UserSession session = userSessionService.requireActiveSession(token);
+        log.info("[CartApp] Sesión guest encontrada: sessionId={}", session.getSessionId());
+
         return cartRepository.findBySession_SessionIdAndStatus(session.getSessionId(), CartStatus.OPEN)
-                .map(cartMapper::toDTO)
-                .orElseGet(() -> cartService.createCartForGuest(session.getSessionId()));
+                .map(cart -> {
+                    log.info("[CartApp] Carrito guest existente encontrado: cartId={}", cart.getCartId());
+                    return cartMapper.toDTO(cart);
+                })
+                .orElseGet(() -> {
+                    log.info("[CartApp] No existe carrito guest. Creando nuevo para sessionId={}", session.getSessionId());
+                    CartDTO created = cartService.createCartForGuest(session.getSessionId());
+                    log.info("[CartApp] Carrito guest creado: cartId={}", created.getCartId());
+                    return created;
+                });
     }
 
     @Transactional
     public CartDTO getOrCreateUserCart(String token) {
+        log.info("[CartApp] getOrCreateUserCart - buscando sesión activa");
         UserSession session = userSessionService.requireActiveSession(token);
+        log.info("[CartApp] Sesión activa: sessionId={}, isGuest={}", session.getSessionId(), session.isGuestSession());
+
+        log.info("[CartApp] Accediendo a session.getUser() (lazy load)");
         User user = session.getUser();
+        log.info("[CartApp] Usuario: {}", user != null ? "userId=" + user.getUserId() : "null (guest)");
+
         if (user == null) {
+            log.info("[CartApp] Sesión de invitado, delegando a getOrCreateGuestCart");
             return getOrCreateGuestCart(token);
         }
+
+        log.info("[CartApp] Buscando carrito OPEN para userId={}", user.getUserId());
         return cartRepository.findByUser_UserIdAndStatus(user.getUserId(), CartStatus.OPEN)
-                .map(cartMapper::toDTO)
-                .orElseGet(() -> cartService.createCartForUser(user.getUserId(), session.getSessionId()));
+                .map(cart -> {
+                    log.info("[CartApp] Carrito existente: cartId={}, items={}", cart.getCartId(), cart.getItems().size());
+                    return cartMapper.toDTO(cart);
+                })
+                .orElseGet(() -> {
+                    log.info("[CartApp] No existe carrito. Creando para userId={}, sessionId={}", user.getUserId(), session.getSessionId());
+                    CartDTO created = cartService.createCartForUser(user.getUserId(), session.getSessionId());
+                    log.info("[CartApp] Carrito creado: cartId={}", created.getCartId());
+                    return created;
+                });
     }
 
     @Transactional

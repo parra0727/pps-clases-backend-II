@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public record OrderResponse(
-        Long orderId,
+        @com.fasterxml.jackson.annotation.JsonProperty("id") Long orderId,
         String orderNumber,
-        String orderStatus,
+        @com.fasterxml.jackson.annotation.JsonProperty("status") String orderStatus,
         AddressResponse shippingAddress,
         AddressResponse billingAddress,
         List<OrderItemResponse> items,
